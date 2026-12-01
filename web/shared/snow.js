@@ -4,12 +4,14 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // A light, decorative snowfall on a click-through canvas. Skipped entirely when the
-  // visitor prefers reduced motion, and paused while the tab is hidden.
+  // A light, decorative snowfall on a click-through canvas. Visitors who prefer reduced
+  // motion get a still dusting of flakes instead (add ?snow=on to the address to force the
+  // falling version). Paused while the tab is hidden.
   function startSnow(doc, win, opts) {
     var o = opts || {};
     if (!doc || !win || typeof win.requestAnimationFrame !== 'function') return null;
-    if (win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    var forced = /[?&]snow=on(&|$)/.test((win.location && win.location.search) || '');
+    var still = !forced && !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     var canvas = doc.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
@@ -57,15 +59,25 @@
       else if (!raf) { last = 0; raf = win.requestAnimationFrame(tick); }
     }
 
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#FFFFFF';
+      for (var i = 0; i < flakes.length; i++) {
+        ctx.globalAlpha = flakes[i].a;
+        ctx.beginPath(); ctx.arc(flakes[i].x, flakes[i].y, flakes[i].r, 0, 6.2832); ctx.fill();
+      }
+    }
+
     resize();
     for (var i = 0; i < COUNT; i++) flakes.push(flake(true));
-    win.addEventListener('resize', resize);
-    doc.addEventListener('visibilitychange', onVisibility);
-    raf = win.requestAnimationFrame(tick);
+    function onResize() { resize(); if (still) draw(); }
+    win.addEventListener('resize', onResize);
+    if (!still) doc.addEventListener('visibilitychange', onVisibility);
+    if (still) { draw(); } else { raf = win.requestAnimationFrame(tick); }
 
     return { stop: function () {
       win.cancelAnimationFrame(raf); raf = 0;
-      win.removeEventListener('resize', resize);
+      win.removeEventListener('resize', onResize);
       doc.removeEventListener('visibilitychange', onVisibility);
       canvas.remove();
     } };
