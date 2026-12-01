@@ -1,0 +1,38 @@
+html, body { margin: 0; height: 100%; background: #041E42; }
+.ac-root { position: fixed; inset: 0; overflow: hidden; background: #041E42; font-family: 'Century Gothic', 'Trebuchet MS', sans-serif; }
+.ac-frame { position: absolute; left: 50%; top: 50%; width: 1440px; height: 900px; overflow: hidden; transform-origin: center center; }
+.ac-scene { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; display: block; }
+.ac-heading { position: absolute; left: 0; right: 0; top: 40px; text-align: center; }
+.ac-heading h1 { margin: 0; font-size: 52px; line-height: 1.1; font-weight: 700; color: #FFFFFF; }
+.ac-heading p { margin: 10px 0 0; font-size: 18px; color: #ABCAF6; }
+.ac-footer { position: absolute; left: 0; right: 0; bottom: 30px; margin: 0; text-align: center; font-size: 17px; font-weight: 700; color: #041E42; }
+.ac-error { margin: 0; padding: 40px; text-align: center; color: #FFFFFF; font-size: 18px; }
+
+.ac-door { position: absolute; width: 64px; height: 88px; box-sizing: border-box; padding: 0 0 14px; border: 2px solid #041E42; border-radius: 32px 32px 4px 4px; font-family: inherit; font-weight: 700; font-size: 26px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; cursor: pointer; }
+.ac-door--open { background: #FFF3D1; color: #041E42; box-shadow: 0 0 18px rgba(248, 179, 35, 0.55); }
+.ac-door--today { background: #E03E57; color: #FFFFFF; box-shadow: 0 0 0 4px rgba(248, 179, 35, 0.9), 0 0 28px rgba(248, 179, 35, 0.8); }
+.ac-door--locked { background: #123A6E; color: #ABCAF6; box-shadow: none; cursor: default; }
+.ac-lock { display: block; height: 14px; margin-bottom: 4px; line-height: 0; }
+.ac-door:focus-visible, .ac-link:focus-visible, .ac-close:focus-visible, .ac-thumb:focus-visible { outline: 3px solid #F8B323; outline-offset: 3px; }
+
+.ac-backdrop { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; background: rgba(4, 30, 66, 0.78); }
+.ac-card { position: absolute; left: 260px; top: 150px; width: 920px; height: 600px; box-sizing: border-box; background: #FFFFFF; border-radius: 12px; display: flex; overflow: hidden; color: #041E42; }
+.ac-card:focus { outline: none; }
+.ac-photos { width: 520px; height: 600px; box-sizing: border-box; padding: 24px; background: #F2F6FC; display: flex; flex-direction: column; gap: 12px; }
+.ac-photo-main { flex: 1 1 0; min-height: 0; background: #ABCAF6; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; overflow: hidden; }
+.ac-photo-main img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ac-thumbs { display: flex; gap: 12px; flex-wrap: wrap; }
+.ac-thumb { width: 92px; height: 68px; padding: 0; box-sizing: border-box; background: #ABCAF6; border: 3px solid transparent; border-radius: 6px; overflow: hidden; cursor: pointer; }
+.ac-thumb.is-current { border-color: #041E42; }
+.ac-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ac-text { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 32px 36px 28px; display: flex; flex-direction: column; }
+.ac-head { display: flex; align-items: center; justify-content: space-between; }
+.ac-label { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: #C42F47; }
+.ac-close { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #F2F6FC; color: #041E42; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.ac-title { margin: 12px 0 0; font-size: 34px; line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
+.ac-story { margin-top: 18px; overflow-y: auto; min-height: 0; }
+.ac-story p { margin: 0 0 14px; font-size: 16px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.ac-spacer { flex-grow: 1; }
+.ac-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.ac-link { height: 44px; padding: 0 20px; border: 1px solid #ABCAF6; border-radius: 8px; background: #FFFFFF; color: #041E42; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.ac-link--next { margin-left: auto; }

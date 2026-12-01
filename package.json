@@ -1,0 +1,31 @@
+{
+  "name": "advent-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A date-gated advent calendar: a public page where door N opens on N December, and a private admin panel for the photos and stories",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FuzzyBootsDK/Advent_Calendar.git"
+  },
+  "homepage": "https://github.com/FuzzyBootsDK/Advent_Calendar#readme",
+  "bugs": {
+    "url": "https://github.com/FuzzyBootsDK/Advent_Calendar/issues"
+  },
+  "main": "src/server.js",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

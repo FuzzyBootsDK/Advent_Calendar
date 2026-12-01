@@ -1,0 +1,14 @@
+node_modules
+.git
+.superpowers
+docs
+tests
+data
+*.md
+.env
+.github
+*.db
+*.db-wal
+*.db-shm
+backup.db
+photos-backup/

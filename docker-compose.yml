@@ -1,0 +1,33 @@
+services:
+  advent:
+    # Build it yourself with `docker build -t advent-calendar .` (see the README), or point
+    # ADVENT_IMAGE at a published image.
+    image: ${ADVENT_IMAGE:-advent-calendar:latest}
+    restart: unless-stopped
+    # Host-side addresses come from the shell environment or from a `.env` file next to this
+    # file (Compose reads both for the ${...} substitutions below). Inside the container both
+    # listeners always bind 0.0.0.0 on 8100/8101; what you choose here is only which host
+    # address Docker publishes them on.
+    ports:
+      # Public, read-only calendar. Reachable from everywhere by default; set
+      # ADVENT_PUBLIC_BIND=127.0.0.1 if a reverse proxy on this machine fronts it.
+      - "${ADVENT_PUBLIC_BIND:-0.0.0.0}:8100:8100"
+      # Admin panel. Loopback only by default: reach it through an SSH tunnel
+      # (ssh -L 8101:127.0.0.1:8101 <server>) or a reverse proxy on this machine. Set
+      # ADVENT_ADMIN_BIND to a LAN address only if a firewall restricts who can connect.
+      # NEVER put the admin on the public internet.
+      - "${ADVENT_ADMIN_BIND:-127.0.0.1}:8101:8101"
+    # The variables the app reads; see .env.example.
+    env_file: .env
+    volumes:
+      - advent_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  advent_data:
