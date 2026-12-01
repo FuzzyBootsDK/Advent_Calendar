@@ -30,19 +30,19 @@ test('adds a click-through, hidden-from-AT canvas and removes it on stop', () =>
   assert.equal(win.document.querySelector('canvas'), null);
 });
 
-test('reduced motion gets a still dusting: a canvas but no animation loop', () => {
+test('the snow falls even when reduced motion is on', () => {
   const win = env(true);
   const s = startSnow(win.document, win);
   assert.ok(win.document.querySelector('canvas'));
-  assert.equal(win.__frames(), 0);
+  assert.equal(win.__frames(), 1);
   s.stop();
   assert.equal(win.document.querySelector('canvas'), null);
 });
 
-test('?snow=on forces the falling version even with reduced motion', () => {
-  const win = env(true, true, '?snow=on');
-  startSnow(win.document, win);
-  assert.equal(win.__frames(), 1);
+test('?snow=off hides it', () => {
+  const win = env(false, true, '?snow=off');
+  assert.equal(startSnow(win.document, win), null);
+  assert.equal(win.document.querySelector('canvas'), null);
 });
 
 test('normal motion runs the animation loop', () => {
