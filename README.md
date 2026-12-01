@@ -141,7 +141,7 @@ docker compose up -d
 
 ```sh
 npm ci
-npm test                      # node --test tests/
+npm test                      # node --test "tests/**/*.test.js"
 node scripts/dev-public.js    # public calendar on 127.0.0.1:8100 with sample data
 node scripts/dev-admin.js     # admin on 127.0.0.1:8101 with sample data
 ```
