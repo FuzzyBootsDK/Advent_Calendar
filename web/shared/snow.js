@@ -4,14 +4,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // A light, decorative snowfall on a click-through canvas. Visitors who prefer reduced
-  // motion get a still dusting of flakes instead (add ?snow=on to the address to force the
-  // falling version). Paused while the tab is hidden.
+  // A light, decorative snowfall on a click-through canvas. It falls for every visitor;
+  // add ?snow=off to the address to hide it. Paused while the tab is hidden.
   function startSnow(doc, win, opts) {
     var o = opts || {};
     if (!doc || !win || typeof win.requestAnimationFrame !== 'function') return null;
-    var forced = /[?&]snow=on(&|$)/.test((win.location && win.location.search) || '');
-    var still = !forced && !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (/[?&]snow=off(&|$)/.test((win.location && win.location.search) || '')) return null;
+    var still = false;
 
     var canvas = doc.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
