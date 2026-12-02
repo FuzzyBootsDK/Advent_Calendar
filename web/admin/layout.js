@@ -444,7 +444,7 @@
       card.appendChild(controls.upload);
       controls.reset = button('Use the built-in scene', resetBackground);
       card.appendChild(controls.reset);
-      card.appendChild(el('p', 'adm-help', 'JPEG, PNG or WebP. The picture is cropped to the calendar\u2019s wide 16:10 shape, so keep the important parts away from the very top and bottom edges.'));
+      card.appendChild(el('p', 'adm-help', 'JPEG, PNG or WebP, up to 30 MB. The picture is cropped to the calendar\u2019s wide 16:10 shape, so keep the important parts away from the very top and bottom edges.'));
       return card;
     }
 

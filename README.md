@@ -70,7 +70,7 @@ December 1-24 is fixed. The UI is English; to translate it or change the colours
 
 In the admin panel, the **Scene and doors** tab controls the picture and the extras:
 
-- **Background:** upload a JPEG, PNG or WebP. It is cropped to the calendar's 16:10 shape and
+- **Background:** upload a JPEG, PNG or WebP (up to 30 MB). It is cropped to the calendar's 16:10 shape and
   resized, and the previous upload is deleted. "Use the built-in scene" goes back to the drawing.
 - **Snow, Santa and the star** each have an on/off switch. The star can be dragged anywhere and
   resized (40-500 px), so it can sit in the right part of whatever picture you upload.
