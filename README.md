@@ -152,3 +152,5 @@ password is fake and public: for local development only.
 ## Licence
 
 MIT, see `LICENSE`.
+
+Deploys: pushing to `main` builds the image and dispatches a deploy to the homelab.
