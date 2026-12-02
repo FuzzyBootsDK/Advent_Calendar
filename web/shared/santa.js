@@ -28,6 +28,8 @@
     function finish() {
       if (!flight) return;
       try { flight.anim.cancel(); } catch (e) { /* already finished */ }
+      if (flight.trailAnim) { try { flight.trailAnim.cancel(); } catch (e) { /* already finished */ } }
+      if (flight.trail) flight.trail.remove();
       flight.img.remove();
       flight = null;
     }
@@ -53,8 +55,37 @@
         { transform: 'translateX(' + Math.round(w * 0.7) + 'px) translateY(' + bob + 'px)', offset: 0.7 },
         { transform: 'translateX(' + (w + 20) + 'px) translateY(0px)' },
       ], { duration: duration, easing: 'linear', fill: 'forwards' });
-      flight = { img: img, anim: anim };
+      flight = { img: img, anim: anim, trail: null, trailAnim: null };
       anim.onfinish = finish;
+      drawTrail(w, h, top, width, bob);
+    }
+
+    // A dotted line through the sky along the sleigh's route, drawn as he goes and gone with him.
+    // The sleigh moves in straight segments between the same four points, so the line follows it.
+    function drawTrail(w, h, top, width, bob) {
+      try {
+        var y = top + Math.round((flight.img.offsetHeight || width * 0.4) * 0.6);
+        var pts = [[0, y], [Math.round(w * 0.35), y - bob], [Math.round(w * 0.7), y + bob], [w, y]];
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' +
+          '<polyline points="' + pts.map(function (p) { return p.join(','); }).join(' ') + '" fill="none" ' +
+          'stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 12" opacity="0.85"/></svg>';
+        var el = doc.createElement('div');
+        el.setAttribute('aria-hidden', 'true');
+        el.style.cssText = 'position:fixed;left:0;top:0;width:' + w + 'px;height:' + h +
+          'px;pointer-events:none;z-index:3;will-change:clip-path;filter:drop-shadow(0 0 3px rgba(255,255,255,.7))';
+        el.innerHTML = svg;
+        doc.body.appendChild(el);
+        // Uncovered up to the sleigh's tail, so the dots appear right behind him.
+        var tail = Math.round(width * 0.15);
+        var edge = function (x) { return 'inset(0px ' + Math.max(0, w - (x + tail)) + 'px 0px 0px)'; };
+        flight.trail = el;
+        flight.trailAnim = el.animate([
+          { clipPath: edge(-width - 20) },
+          { clipPath: edge(Math.round(w * 0.35)), offset: 0.35 },
+          { clipPath: edge(Math.round(w * 0.7)), offset: 0.7 },
+          { clipPath: edge(w + 20) },
+        ], { duration: duration, easing: 'linear', fill: 'forwards' });
+      } catch (e) { /* the sleigh flies fine without its trail */ }
     }
 
     function schedule(from) {
