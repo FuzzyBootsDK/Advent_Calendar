@@ -105,17 +105,23 @@ test('without animation support it does nothing rather than throwing', () => {
   assert.equal(win.document.querySelector('img'), null);
 });
 
-test('a dotted trail is drawn along the route during the flight and removed with him', () => {
+test('the sleigh is sized and placed from the admin settings', () => {
+  const win = env();
+  const s = startSanta(win.document, win, { now: () => new Date(2026, 11, 2, 10, 59, 0, 0), look: () => ({ size: 200, y: 20 }) });
+  win.__timers[0].fn();
+  const img = win.document.querySelector('img');
+  assert.equal(img.style.width, '600px'); // 30% of 1000px is 300px, doubled
+  assert.equal(img.style.top, '120px');   // 20% of 600px
+  s.stop();
+});
+
+test('without settings the sleigh keeps its normal size and height, and no trail is drawn', () => {
   const win = env();
   const s = startSanta(win.document, win, { now: () => new Date(2026, 11, 2, 10, 59, 0, 0) });
   win.__timers[0].fn();
-  const trail = win.document.querySelector('body > div[aria-hidden=true]');
-  assert.ok(trail, 'the trail is there');
-  assert.match(trail.style.cssText, /pointer-events:\s*none/);
-  assert.ok(trail.querySelector('polyline[stroke-dasharray]'), 'it is a dotted line');
-  assert.equal(win.__anims.length, 2, 'the sleigh and the trail are animated together');
-  win.__anims[0].onfinish();
-  assert.equal(win.document.querySelector('body > div[aria-hidden=true]'), null);
-  assert.equal(win.__anims[1].cancelled, true);
+  const img = win.document.querySelector('img');
+  assert.equal(img.style.width, '300px');
+  assert.equal(img.style.top, '42px');
+  assert.equal(win.document.querySelector('svg'), null);
   s.stop();
 });

@@ -55,7 +55,7 @@ test('the scene starts as the built-in one with snow, Santa and the star on', as
   try {
     const res = await t.req('GET', '/api/admin/scene');
     assert.deepStrictEqual(await res.json(), {
-      background: null, snow: true, santa: true,
+      background: null, snow: true, santa: true, santaSize: 100, santaY: 7,
       star: { show: true, x: 16.67, y: 11.11, size: 200 },
     });
   } finally { t.close(); }
@@ -79,7 +79,7 @@ test('settings merge: a partial update keeps the rest', async () => {
     assert.strictEqual(res.status, 200);
     res = await t.req('PUT', '/api/admin/scene', { body: { snow: false } });
     assert.deepStrictEqual(await res.json(), {
-      background: null, snow: false, santa: true,
+      background: null, snow: false, santa: true, santaSize: 100, santaY: 7,
       star: { show: true, x: 40.5, y: 11.11, size: 320 },
     });
   } finally { t.close(); }
@@ -91,6 +91,7 @@ test('settings reject bad values with 400 and change nothing', async () => {
     const bad = [
       { snow: 'yes' }, { santa: 1 }, { star: { show: null } }, { star: { x: -1 } }, { star: { y: 100.5 } },
       { star: { size: 39 } }, { star: { size: 501 } }, { star: { size: 'big' } }, { star: [] }, { star: null },
+      { santaSize: 29 }, { santaSize: 251 }, { santaSize: 'big' }, { santaY: -1 }, { santaY: 81 }, { santaY: null },
     ];
     for (const body of bad) {
       const res = await t.req('PUT', '/api/admin/scene', { body });
@@ -100,6 +101,32 @@ test('settings reject bad values with 400 and change nothing', async () => {
     assert.ok(res.status === 400 || res.status === 415, 'status ' + res.status);
     assert.deepStrictEqual(t.db.getScene().star, { show: true, x: 16.67, y: 11.11, size: 200 });
   } finally { t.close(); }
+});
+
+test('Santa size and height are saved, merged and served to the public page', async () => {
+  const t = await setup();
+  try {
+    const res = await t.req('PUT', '/api/admin/scene', { body: { santaSize: 150, santaY: 25 } });
+    assert.strictEqual(res.status, 200);
+    const cal = await (await t.pubGet('/api/calendar')).json();
+    assert.strictEqual(cal.scene.santaSize, 150);
+    assert.strictEqual(cal.scene.santaY, 25);
+    await t.req('PUT', '/api/admin/scene', { body: { snow: false } });
+    assert.strictEqual(t.db.getScene().santaSize, 150, 'untouched by other changes');
+  } finally { t.close(); }
+});
+
+test('a database from before the sleigh settings gains them with the defaults', () => {
+  const Database = require('better-sqlite3');
+  const os = require('os'), fs = require('fs'), path = require('path');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'adv-mig-')), 'old.db');
+  const old = new Database(file);
+  old.exec('CREATE TABLE scene (id INTEGER PRIMARY KEY CHECK (id = 1), background TEXT, snow INTEGER NOT NULL DEFAULT 1, santa INTEGER NOT NULL DEFAULT 1, star_show INTEGER NOT NULL DEFAULT 1, star_x REAL NOT NULL DEFAULT 16.67, star_y REAL NOT NULL DEFAULT 11.11, star_size REAL NOT NULL DEFAULT 200); INSERT INTO scene (id) VALUES (1);');
+  old.close();
+  const db = require('../src/db').openDb(file);
+  assert.strictEqual(db.getScene().santaSize, 100);
+  assert.strictEqual(db.getScene().santaY, 7);
+  db.close();
 });
 
 test('an uploaded background is cropped to 16:10, stored, and served publicly and immutably', async () => {

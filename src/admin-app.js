@@ -267,7 +267,7 @@ function createAdminApp({ db, config, now = () => new Date(), photosDir, trustPr
     const body = bodyObject(req);
     if (!body) return badRequest(res, 'Send the settings as a JSON object');
     try {
-      db.updateScene({ snow: body.snow, santa: body.santa, star: body.star });
+      db.updateScene({ snow: body.snow, santa: body.santa, santaSize: body.santaSize, santaY: body.santaY, star: body.star });
     } catch (err) {
       return badRequest(res, err.message);
     }

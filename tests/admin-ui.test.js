@@ -28,7 +28,7 @@ function setup(o = {}) {
       2: { n: 2, title: 'Two', story: 'Story two', status: 'ready', photos: [] },
     },
     doors: o.doors || Array.from({ length: 24 }, (_, i) => ({ n: i + 1, x: 10 + (i % 6) * 15, y: 20 + Math.floor(i / 6) * 20 })),
-    scene: o.scene || { background: null, snow: true, santa: true, star: { show: true, x: 16.67, y: 11.11, size: 200 } },
+    scene: { santaSize: 100, santaY: 7, ...(o.scene || { background: null, snow: true, santa: true, star: { show: true, x: 16.67, y: 11.11, size: 200 } }) },
     sceneStatus: 200,
     putStatus: 200,
     uploadStatus: 201,
@@ -75,7 +75,7 @@ function setup(o = {}) {
     if (url === '/api/admin/scene') {
       if (method === 'GET') return reply(200, state.scene);
       if (state.sceneStatus !== 200) return reply(state.sceneStatus, { error: 'nope' });
-      state.scene = { ...state.scene, ...(body.snow !== undefined ? { snow: body.snow } : {}), ...(body.santa !== undefined ? { santa: body.santa } : {}), star: { ...state.scene.star, ...(body.star || {}) } };
+      state.scene = { ...state.scene, ...(body.snow !== undefined ? { snow: body.snow } : {}), ...(body.santa !== undefined ? { santa: body.santa } : {}), ...(body.santaSize !== undefined ? { santaSize: body.santaSize } : {}), ...(body.santaY !== undefined ? { santaY: body.santaY } : {}), star: { ...state.scene.star, ...(body.star || {}) } };
       return reply(200, state.scene);
     }
     if (url === '/api/admin/scene/background') {
@@ -946,4 +946,55 @@ test('scene: going back to the built-in scene asks first, then deletes the uploa
   await flush();
   assert.ok(t.state.calls.some((c) => c.method === 'DELETE' && c.url === '/api/admin/scene/background'));
   assert.strictEqual(t.root.querySelector('img.adl-scene').getAttribute('src'), '/scene.svg');
+});
+
+test('scene: Santa’s route is drawn in the admin, sized and placed from the saved settings', async () => {
+  const t = await sceneSetup({ scene: { background: null, snow: true, santa: true, santaSize: 200, santaY: 20, star: { show: true, x: 10, y: 10, size: 200 } } });
+  const sleigh = t.root.querySelector('img.adl-santa');
+  assert.ok(sleigh);
+  assert.strictEqual(sleigh.style.width, '864px'); // 432 px at 100%
+  assert.strictEqual(sleigh.style.top, '180px');   // 20% of 900
+  assert.ok(t.root.querySelector('svg.adl-path polyline[stroke-dasharray]'), 'the dotted route');
+  assert.strictEqual(t.root.querySelector('#adl-santa-size').value, '200');
+  assert.strictEqual(t.root.querySelector('#adl-santa-y').value, '20');
+});
+
+test('scene: the size and height sliders preview live and save when let go', async () => {
+  const t = await sceneSetup();
+  const size = t.root.querySelector('#adl-santa-size');
+  size.value = '150';
+  size.dispatchEvent(new t.window.Event('input', { bubbles: true }));
+  assert.strictEqual(t.root.querySelector('img.adl-santa').style.width, '648px');
+  assert.strictEqual(scenePuts(t).length, 0, 'not saved while dragging');
+  size.dispatchEvent(new t.window.Event('change', { bubbles: true }));
+  await flush();
+  const y = t.root.querySelector('#adl-santa-y');
+  y.value = '30';
+  y.dispatchEvent(new t.window.Event('change', { bubbles: true }));
+  await flush();
+  assert.deepStrictEqual(scenePuts(t).map((c) => c.body), [{ santaSize: 150 }, { santaY: 30 }]);
+});
+
+test('scene: switching Santa off hides his route and greys out the sliders', async () => {
+  const t = await sceneSetup();
+  checkbox(t, 'Santa').click();
+  await flush();
+  assert.strictEqual(t.root.querySelector('img.adl-santa').style.display, 'none');
+  assert.strictEqual(t.root.querySelector('#adl-santa-size').disabled, true);
+  assert.strictEqual(t.btn('Preview Santa’s flight').disabled, true);
+});
+
+test('scene: the preview button flies the sleigh across the picture', async () => {
+  const t = await sceneSetup();
+  const anims = [];
+  t.window.HTMLElement.prototype.animate = function (frames, opts) { const a = { frames, opts, onfinish: null }; anims.push(a); return a; };
+  t.btn('Preview Santa’s flight').click();
+  assert.strictEqual(anims.length, 1);
+  assert.ok(anims[0].frames[0].transform.includes('translateX(-'), 'starts off the left edge');
+  assert.ok(Number(/translateX\((-?\d+)px/.exec(anims[0].frames[3].transform)[1]) >= 1440, 'ends past the right edge');
+  t.btn('Preview Santa’s flight').click();
+  assert.strictEqual(anims.length, 1, 'a second click while flying does nothing');
+  anims[0].onfinish();
+  t.btn('Preview Santa’s flight').click();
+  assert.strictEqual(anims.length, 2);
 });

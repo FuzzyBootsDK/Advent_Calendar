@@ -44,6 +44,10 @@ function openDb(path) {
       star_size REAL NOT NULL DEFAULT 200
     );
   `);
+  // The sleigh's size and height came later than the table, so older databases gain the columns.
+  const sceneCols = raw.prepare('PRAGMA table_info(scene)').all().map((c) => c.name);
+  if (!sceneCols.includes('santa_size')) raw.exec('ALTER TABLE scene ADD COLUMN santa_size REAL NOT NULL DEFAULT 100');
+  if (!sceneCols.includes('santa_y')) raw.exec('ALTER TABLE scene ADD COLUMN santa_y REAL NOT NULL DEFAULT 7');
   raw.prepare('INSERT OR IGNORE INTO scene (id) VALUES (1)').run();
 
   const insDay = raw.prepare('INSERT OR IGNORE INTO days (n) VALUES (?)');
@@ -67,8 +71,8 @@ function openDb(path) {
     setCover: raw.prepare('UPDATE photos SET is_cover = 1 WHERE id = ?'),
     doors: raw.prepare('SELECT n, x, y FROM doors ORDER BY n'),
     setDoor: raw.prepare('UPDATE doors SET x = ?, y = ? WHERE n = ?'),
-    scene: raw.prepare('SELECT background, snow, santa, star_show, star_x, star_y, star_size FROM scene WHERE id = 1'),
-    setScene: raw.prepare('UPDATE scene SET snow = ?, santa = ?, star_show = ?, star_x = ?, star_y = ?, star_size = ? WHERE id = 1'),
+    scene: raw.prepare('SELECT background, snow, santa, santa_size, santa_y, star_show, star_x, star_y, star_size FROM scene WHERE id = 1'),
+    setScene: raw.prepare('UPDATE scene SET snow = ?, santa = ?, santa_size = ?, santa_y = ?, star_show = ?, star_x = ?, star_y = ?, star_size = ? WHERE id = 1'),
     setBackground: raw.prepare('UPDATE scene SET background = ? WHERE id = 1'),
   };
 
@@ -79,6 +83,8 @@ function openDb(path) {
     background: r.background,
     snow: r.snow === 1,
     santa: r.santa === 1,
+    santaSize: r.santa_size,
+    santaY: r.santa_y,
     star: { show: r.star_show === 1, x: r.star_x, y: r.star_y, size: r.star_size },
   });
   const isBool = (v) => typeof v === 'boolean';
@@ -192,7 +198,7 @@ function openDb(path) {
     getScene() {
       return toScene(q.scene.get());
     },
-    // Merges a partial { snow, santa, star: { show, x, y, size } } into the saved settings.
+    // Merges a partial { snow, santa, santaSize, santaY, star: { show, x, y, size } } into the saved settings.
     updateScene(patch = {}) {
       const cur = toScene(q.scene.get());
       const star = patch.star === undefined ? {} : patch.star;
@@ -200,6 +206,8 @@ function openDb(path) {
       const next = {
         snow: patch.snow !== undefined ? patch.snow : cur.snow,
         santa: patch.santa !== undefined ? patch.santa : cur.santa,
+        santaSize: patch.santaSize !== undefined ? patch.santaSize : cur.santaSize,
+        santaY: patch.santaY !== undefined ? patch.santaY : cur.santaY,
         show: star.show !== undefined ? star.show : cur.star.show,
         x: star.x !== undefined ? star.x : cur.star.x,
         y: star.y !== undefined ? star.y : cur.star.y,
@@ -208,7 +216,9 @@ function openDb(path) {
       if (![next.snow, next.santa, next.show].every(isBool)) throw new Error('snow, santa and star.show must be true or false');
       if (!inRange(next.x, 0, 100) || !inRange(next.y, 0, 100)) throw new Error('star x and y must be numbers between 0 and 100');
       if (!inRange(next.size, 40, 500)) throw new Error('star size must be a number between 40 and 500');
-      q.setScene.run(next.snow ? 1 : 0, next.santa ? 1 : 0, next.show ? 1 : 0, next.x, next.y, next.size);
+      if (!inRange(next.santaSize, 30, 250)) throw new Error('santaSize must be a number between 30 and 250');
+      if (!inRange(next.santaY, 0, 80)) throw new Error('santaY must be a number between 0 and 80');
+      q.setScene.run(next.snow ? 1 : 0, next.santa ? 1 : 0, next.santaSize, next.santaY, next.show ? 1 : 0, next.x, next.y, next.size);
       return toScene(q.scene.get());
     },
     // Records the new background file name (or null for the built-in scene); returns the old one.

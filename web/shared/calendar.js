@@ -43,19 +43,21 @@
     return { name: name, timezone: timezone, doors: doors, scene: cleanScene(cal.scene) };
   }
 
-  var DEFAULT_SCENE = { background: null, snow: true, santa: true, star: { show: true, x: 16.67, y: 11.11, size: 200 } };
+  var DEFAULT_SCENE = { background: null, snow: true, santa: true, santaSize: 100, santaY: 7, star: { show: true, x: 16.67, y: 11.11, size: 200 } };
 
   // The look of the page: background picture, whether snow and Santa show, and the star.
   // Anything missing or odd falls back to the built-in scene, so an old server still works.
   function cleanScene(raw) {
     var d = DEFAULT_SCENE;
-    if (!raw || typeof raw !== 'object') return { background: d.background, snow: d.snow, santa: d.santa, star: { show: d.star.show, x: d.star.x, y: d.star.y, size: d.star.size } };
+    if (!raw || typeof raw !== 'object') return { background: d.background, snow: d.snow, santa: d.santa, santaSize: d.santaSize, santaY: d.santaY, star: { show: d.star.show, x: d.star.x, y: d.star.y, size: d.star.size } };
     var st = raw.star && typeof raw.star === 'object' ? raw.star : {};
     function num(v, lo, hi, dflt) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : dflt; }
     return {
       background: typeof raw.background === 'string' && /^\/scene\/[a-f0-9]{32}\.webp$/.test(raw.background) ? raw.background : null,
       snow: raw.snow !== false,
       santa: raw.santa !== false,
+      santaSize: num(raw.santaSize, 30, 250, d.santaSize),
+      santaY: num(raw.santaY, 0, 80, d.santaY),
       star: { show: st.show !== false, x: num(st.x, 0, 100, d.star.x), y: num(st.y, 0, 100, d.star.y), size: num(st.size, 40, 500, d.star.size) },
     };
   }

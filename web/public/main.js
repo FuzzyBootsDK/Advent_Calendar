@@ -4,6 +4,7 @@ var root = document.getElementById('calendar');
 // current setting on every refresh, so a change reaches open pages without a reload.
 var snow = null;
 var santa = null;
+var look = { size: 100, y: 7 }; // the sleigh's size and height, as the admin panel set them
 function follow(current, wanted, start) {
   if (wanted && !current) return start();
   if (!wanted && current) { current.stop(); return null; }
@@ -12,7 +13,8 @@ function follow(current, wanted, start) {
 window.AdventCalendar.mountCalendar(root, {
   apiBase: '/api',
   onScene: function (scene) {
+    look = { size: scene.santaSize, y: scene.santaY };
     snow = follow(snow, scene.snow, function () { return window.AdventSnow.startSnow(document, window); });
-    santa = follow(santa, scene.santa, function () { return window.AdventSanta.startSanta(document, window); });
+    santa = follow(santa, scene.santa, function () { return window.AdventSanta.startSanta(document, window, { look: function () { return look; } }); });
   },
 });
