@@ -104,3 +104,18 @@ test('without animation support it does nothing rather than throwing', () => {
   assert.equal(startSanta(win.document, win), null);
   assert.equal(win.document.querySelector('img'), null);
 });
+
+test('a dotted trail is drawn along the route during the flight and removed with him', () => {
+  const win = env();
+  const s = startSanta(win.document, win, { now: () => new Date(2026, 11, 2, 10, 59, 0, 0) });
+  win.__timers[0].fn();
+  const trail = win.document.querySelector('body > div[aria-hidden=true]');
+  assert.ok(trail, 'the trail is there');
+  assert.match(trail.style.cssText, /pointer-events:\s*none/);
+  assert.ok(trail.querySelector('polyline[stroke-dasharray]'), 'it is a dotted line');
+  assert.equal(win.__anims.length, 2, 'the sleigh and the trail are animated together');
+  win.__anims[0].onfinish();
+  assert.equal(win.document.querySelector('body > div[aria-hidden=true]'), null);
+  assert.equal(win.__anims[1].cancelled, true);
+  s.stop();
+});
