@@ -2,3 +2,4 @@
 var root = document.getElementById('calendar');
 window.AdventCalendar.mountCalendar(root, { apiBase: '/api' });
 window.AdventSnow.startSnow(document, window);
+window.AdventSanta.startSanta(document, window);
