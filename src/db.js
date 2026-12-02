@@ -33,7 +33,18 @@ function openDb(path) {
       x REAL NOT NULL,
       y REAL NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS scene (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      background TEXT,
+      snow INTEGER NOT NULL DEFAULT 1,
+      santa INTEGER NOT NULL DEFAULT 1,
+      star_show INTEGER NOT NULL DEFAULT 1,
+      star_x REAL NOT NULL DEFAULT 16.67,
+      star_y REAL NOT NULL DEFAULT 11.11,
+      star_size REAL NOT NULL DEFAULT 200
+    );
   `);
+  raw.prepare('INSERT OR IGNORE INTO scene (id) VALUES (1)').run();
 
   const insDay = raw.prepare('INSERT OR IGNORE INTO days (n) VALUES (?)');
   const insDoor = raw.prepare('INSERT OR IGNORE INTO doors (n, x, y) VALUES (?, ?, ?)');
@@ -56,11 +67,22 @@ function openDb(path) {
     setCover: raw.prepare('UPDATE photos SET is_cover = 1 WHERE id = ?'),
     doors: raw.prepare('SELECT n, x, y FROM doors ORDER BY n'),
     setDoor: raw.prepare('UPDATE doors SET x = ?, y = ? WHERE n = ?'),
+    scene: raw.prepare('SELECT background, snow, santa, star_show, star_x, star_y, star_size FROM scene WHERE id = 1'),
+    setScene: raw.prepare('UPDATE scene SET snow = ?, santa = ?, star_show = ?, star_x = ?, star_y = ?, star_size = ? WHERE id = 1'),
+    setBackground: raw.prepare('UPDATE scene SET background = ? WHERE id = 1'),
   };
 
   const toDay = (r) => ({ n: r.n, title: r.title, story: r.story, status: r.status });
   const toPhoto = (r) => ({ id: r.id, day: r.day, position: r.position, isCover: r.is_cover === 1, file: r.file, thumb: r.thumb });
   const toDoor = (r) => ({ n: r.n, x: r.x, y: r.y });
+  const toScene = (r) => ({
+    background: r.background,
+    snow: r.snow === 1,
+    santa: r.santa === 1,
+    star: { show: r.star_show === 1, x: r.star_x, y: r.star_y, size: r.star_size },
+  });
+  const isBool = (v) => typeof v === 'boolean';
+  const inRange = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 
   function getDay(n) {
     checkDay(n);
@@ -165,6 +187,37 @@ function openDb(path) {
         }
         if (!shuffled) shuffled = positions.slice(1).concat(positions[0]);
         doors.forEach((d, i) => q.setDoor.run(shuffled[i].x, shuffled[i].y, d.n));
+      })();
+    },
+    getScene() {
+      return toScene(q.scene.get());
+    },
+    // Merges a partial { snow, santa, star: { show, x, y, size } } into the saved settings.
+    updateScene(patch = {}) {
+      const cur = toScene(q.scene.get());
+      const star = patch.star === undefined ? {} : patch.star;
+      if (star === null || typeof star !== 'object' || Array.isArray(star)) throw new Error('star must be an object');
+      const next = {
+        snow: patch.snow !== undefined ? patch.snow : cur.snow,
+        santa: patch.santa !== undefined ? patch.santa : cur.santa,
+        show: star.show !== undefined ? star.show : cur.star.show,
+        x: star.x !== undefined ? star.x : cur.star.x,
+        y: star.y !== undefined ? star.y : cur.star.y,
+        size: star.size !== undefined ? star.size : cur.star.size,
+      };
+      if (![next.snow, next.santa, next.show].every(isBool)) throw new Error('snow, santa and star.show must be true or false');
+      if (!inRange(next.x, 0, 100) || !inRange(next.y, 0, 100)) throw new Error('star x and y must be numbers between 0 and 100');
+      if (!inRange(next.size, 40, 500)) throw new Error('star size must be a number between 40 and 500');
+      q.setScene.run(next.snow ? 1 : 0, next.santa ? 1 : 0, next.show ? 1 : 0, next.x, next.y, next.size);
+      return toScene(q.scene.get());
+    },
+    // Records the new background file name (or null for the built-in scene); returns the old one.
+    setBackground(file) {
+      if (file !== null && (typeof file !== 'string' || !file)) throw new Error('file must be a name or null');
+      return raw.transaction(() => {
+        const old = q.scene.get().background;
+        q.setBackground.run(file);
+        return old;
       })();
     },
     close() {

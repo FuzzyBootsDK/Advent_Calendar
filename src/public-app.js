@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const { dayState, DEFAULT_TIME_ZONE } = require('./gating');
+const { sceneView, backgroundHandler } = require('./scene');
 const { DEFAULT_TITLE } = require('./config');
 
 const DAY_RE = /^(?:[1-9]|1\d|2[0-4])$/;
@@ -68,8 +69,11 @@ function createPublicApp({ db, config, now, photosDir, webDirs = DEFAULT_WEB_DIR
       timezone: config.timezone || DEFAULT_TIME_ZONE,
       today,
       doors,
+      scene: sceneView(db),
     });
   });
+
+  app.get('/scene/:file', backgroundHandler(db, photosDir));
 
   app.get('/api/days/:n', (req, res) => {
     if (!DAY_RE.test(req.params.n)) return notFound(res);

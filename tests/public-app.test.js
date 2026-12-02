@@ -246,7 +246,7 @@ test('calendar carries the configured name and gates on the configured zone', as
   try {
     seedDay(before, 1);
     const cal = await (await before.get('/api/calendar')).json();
-    assert.deepStrictEqual(Object.keys(cal), ['year', 'name', 'timezone', 'today', 'doors']);
+    assert.deepStrictEqual(Object.keys(cal), ['year', 'name', 'timezone', 'today', 'doors', 'scene']);
     assert.strictEqual(cal.name, 'Our Advent');
     assert.strictEqual(cal.timezone, 'America/New_York');
     assert.strictEqual(cal.today, null);

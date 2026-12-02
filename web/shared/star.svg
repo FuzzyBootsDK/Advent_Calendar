@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" aria-hidden="true">
+<defs><radialGradient id="starglow"><stop offset="0" stop-color="#FFF3D1" stop-opacity="0.75"/><stop offset="0.35" stop-color="#F8B323" stop-opacity="0.28"/><stop offset="1" stop-color="#F8B323" stop-opacity="0"/></radialGradient>
+<style>.star-glow{animation:starpulse 4s ease-in-out infinite;transform-origin:240px 100px}@keyframes starpulse{0%,100%{opacity:.8;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.star-glow{animation:none}}</style></defs>
+<g transform="translate(-140 0)"><circle class="star-glow" cx="240" cy="100" r="90" fill="url(#starglow)"/>
+<polygon points="240,40 247,93 300,100 247,107 240,160 233,107 180,100 233,93" fill="#FFF3D1"/>
+<polygon points="240,72 244,96 268,100 244,104 240,128 236,104 212,100 236,96" fill="#FFFFFF" transform="rotate(45 240 100)"/>
+<circle cx="240" cy="100" r="6" fill="#FFFFFF"/></g>
+</svg>

@@ -2,10 +2,11 @@ html, body { margin: 0; height: 100%; background: #041E42; }
 .ac-root { position: fixed; inset: 0; overflow: hidden; background: #041E42; font-family: 'Century Gothic', 'Trebuchet MS', sans-serif; }
 .ac-frame { position: absolute; left: 50%; top: 50%; width: 1440px; height: 900px; overflow: hidden; transform-origin: center center; }
 .ac-scene { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; display: block; }
+.ac-star { position: absolute; display: block; pointer-events: none; user-select: none; }
 .ac-heading { position: absolute; left: 0; right: 0; top: 40px; text-align: center; }
 .ac-heading h1 { margin: 0; font-size: 52px; line-height: 1.1; font-weight: 700; color: #FFFFFF; }
 .ac-heading p { margin: 10px 0 0; font-size: 18px; color: #ABCAF6; }
-.ac-footer { position: absolute; left: 0; right: 0; bottom: 30px; margin: 0; text-align: center; font-size: 17px; font-weight: 700; color: #041E42; }
+.ac-footer { position: absolute; left: 0; right: 0; bottom: 30px; width: fit-content; max-width: 90%; margin: 0 auto; padding: 6px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.88); text-align: center; font-size: 17px; font-weight: 700; color: #041E42; }
 .ac-error { margin: 0; padding: 40px; text-align: center; color: #FFFFFF; font-size: 18px; }
 
 .ac-door { position: absolute; width: 64px; height: 88px; box-sizing: border-box; padding: 0 0 14px; border: 2px solid #041E42; border-radius: 32px 32px 4px 4px; font-family: inherit; font-weight: 700; font-size: 26px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; cursor: pointer; }
@@ -36,3 +37,4 @@ html, body { margin: 0; height: 100%; background: #041E42; }
 .ac-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .ac-link { height: 44px; padding: 0 20px; border: 1px solid #ABCAF6; border-radius: 8px; background: #FFFFFF; color: #041E42; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .ac-link--next { margin-left: auto; }
+.ac-footer:empty { display: none; }

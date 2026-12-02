@@ -185,7 +185,7 @@
       var tablist = el('div', 'adm-tabs');
       tablist.setAttribute('role', 'tablist');
       var tabDays = el('button', 'adm-tab', 'Days');
-      var tabLayout = el('button', 'adm-tab', 'Door layout');
+      var tabLayout = el('button', 'adm-tab', 'Scene and doors');
       [tabDays, tabLayout].forEach(function (t) { t.type = 'button'; t.setAttribute('role', 'tab'); tablist.appendChild(t); });
       left.appendChild(tablist);
       bar.appendChild(left);

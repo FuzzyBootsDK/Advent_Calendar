@@ -40,7 +40,24 @@
     });
     var name = typeof cal.name === 'string' && cal.name.trim() !== '' ? cal.name : DEFAULT_NAME;
     var timezone = typeof cal.timezone === 'string' && cal.timezone !== '' ? cal.timezone : null;
-    return { name: name, timezone: timezone, doors: doors };
+    return { name: name, timezone: timezone, doors: doors, scene: cleanScene(cal.scene) };
+  }
+
+  var DEFAULT_SCENE = { background: null, snow: true, santa: true, star: { show: true, x: 16.67, y: 11.11, size: 200 } };
+
+  // The look of the page: background picture, whether snow and Santa show, and the star.
+  // Anything missing or odd falls back to the built-in scene, so an old server still works.
+  function cleanScene(raw) {
+    var d = DEFAULT_SCENE;
+    if (!raw || typeof raw !== 'object') return { background: d.background, snow: d.snow, santa: d.santa, star: { show: d.star.show, x: d.star.x, y: d.star.y, size: d.star.size } };
+    var st = raw.star && typeof raw.star === 'object' ? raw.star : {};
+    function num(v, lo, hi, dflt) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : dflt; }
+    return {
+      background: typeof raw.background === 'string' && /^\/scene\/[a-f0-9]{32}\.webp$/.test(raw.background) ? raw.background : null,
+      snow: raw.snow !== false,
+      santa: raw.santa !== false,
+      star: { show: st.show !== false, x: num(st.x, 0, 100, d.star.x), y: num(st.y, 0, 100, d.star.y), size: num(st.size, 40, 500, d.star.size) },
+    };
   }
 
   // One live instance per root, so a remount can tear the previous one down.
@@ -161,9 +178,31 @@
       footer.textContent = footerText(cal);
     }
 
+    var sceneEl = null, starEl = null;
+
+    function applyScene(scene) {
+      if (sceneEl) {
+        var want = scene.background || '/scene.svg';
+        if (sceneEl.getAttribute('src') !== want) sceneEl.setAttribute('src', want);
+      }
+      if (starEl) {
+        var st = scene.star;
+        starEl.style.display = st.show ? '' : 'none';
+        starEl.style.left = st.x + '%';
+        starEl.style.top = st.y + '%';
+        starEl.style.width = st.size + 'px';
+        starEl.style.height = st.size + 'px';
+        starEl.style.marginLeft = (-st.size / 2) + 'px';
+        starEl.style.marginTop = (-st.size / 2) + 'px';
+      }
+      if (opts && typeof opts.onScene === 'function') opts.onScene(scene);
+    }
+
     function refresh() {
       return fetchCalendar().then(function (cal) {
-        if (!dead) drawDoors(cal);
+        if (dead) return;
+        drawDoors(cal);
+        applyScene(cal.scene);
       }).catch(function () { /* keep what is shown */ });
     }
 
@@ -329,10 +368,15 @@
       root.textContent = '';
       root.classList.add('ac-root');
       frame = el('div', 'ac-frame');
-      var scene = el('img', 'ac-scene');
-      scene.src = '/scene.svg';
-      scene.alt = '';
-      frame.appendChild(scene);
+      sceneEl = el('img', 'ac-scene');
+      sceneEl.src = '/scene.svg';
+      sceneEl.alt = '';
+      frame.appendChild(sceneEl);
+      starEl = el('img', 'ac-star');
+      starEl.src = '/star.svg';
+      starEl.alt = '';
+      starEl.setAttribute('aria-hidden', 'true');
+      frame.appendChild(starEl);
       var head = el('div', 'ac-heading');
       heading = el('h1', null, DEFAULT_NAME);
       head.appendChild(heading);
@@ -350,6 +394,7 @@
       if (dead) return;
       build();
       drawDoors(cal);
+      applyScene(cal.scene);
       startAutoRefresh();
     }).catch(function () {
       if (dead) return;
