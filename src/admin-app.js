@@ -18,6 +18,8 @@ const MAX_TITLE = 120;
 const MAX_STORY = 10000;
 const MAX_PHOTOS = 12;
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+// Backgrounds are shrunk to a ~300 KB WebP on arrival, so they may arrive much larger than day photos.
+const MAX_BACKGROUND_BYTES = 30 * 1024 * 1024;
 
 const CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 
@@ -252,7 +254,7 @@ function createAdminApp({ db, config, now = () => new Date(), photosDir, trustPr
   // ---- scene: background picture, snow, Santa and the star ----
   const uploadOne = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 0, parts: 1 },
+    limits: { fileSize: MAX_BACKGROUND_BYTES, files: 1, fields: 0, parts: 1 },
   }).single('file');
 
   app.get('/scene/:file', backgroundHandler(db, photosDir));

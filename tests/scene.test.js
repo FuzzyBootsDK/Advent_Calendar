@@ -161,3 +161,17 @@ test('only the current background name is served; anything else is 404', async (
     }
   } finally { t.close(); }
 });
+
+test('a background may be larger than a day photo (up to 30 MB), but not beyond that', async () => {
+  const t = await setup();
+  try {
+    // Noise does not compress, so this PNG is well over the 10 MB a day photo may be.
+    const noise = require('node:crypto').randomBytes(2600 * 2600 * 3);
+    const big = await sharp(noise, { raw: { width: 2600, height: 2600, channels: 3 } }).png({ compressionLevel: 0 }).toBuffer();
+    assert.ok(big.length > 10 * 1024 * 1024 && big.length < 30 * 1024 * 1024, 'test picture is ' + big.length);
+    assert.strictEqual((await uploadBackground(t, big)).status, 201);
+
+    const tooBig = Buffer.alloc(31 * 1024 * 1024, 1);
+    assert.strictEqual((await uploadBackground(t, tooBig)).status, 413);
+  } finally { t.close(); }
+});
