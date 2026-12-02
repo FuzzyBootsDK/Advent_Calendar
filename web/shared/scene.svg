@@ -8,12 +8,6 @@
 <circle cx="40" cy="210" r="1.5"/><circle cx="150" cy="260" r="2"/><circle cx="1400" cy="60" r="2"/><circle cx="1240" cy="210" r="1.5"/>
 </g>
 <circle cx="1300" cy="100" r="38" fill="#FFF3D1"/>
-<defs><radialGradient id="starglow"><stop offset="0" stop-color="#FFF3D1" stop-opacity="0.75"/><stop offset="0.35" stop-color="#F8B323" stop-opacity="0.28"/><stop offset="1" stop-color="#F8B323" stop-opacity="0"/></radialGradient>
-<style>.star-glow{animation:starpulse 4s ease-in-out infinite;transform-origin:240px 100px}@keyframes starpulse{0%,100%{opacity:.8;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.star-glow{animation:none}}</style></defs>
-<g aria-hidden="true"><circle class="star-glow" cx="240" cy="100" r="90" fill="url(#starglow)"/>
-<polygon points="240,40 247,93 300,100 247,107 240,160 233,107 180,100 233,93" fill="#FFF3D1"/>
-<polygon points="240,72 244,96 268,100 244,104 240,128 236,104 212,100 236,96" fill="#FFFFFF" transform="rotate(45 240 100)"/>
-<circle cx="240" cy="100" r="6" fill="#FFFFFF"/></g>
 <path d="M0 560 C200 480 380 520 560 500 C760 480 960 540 1180 490 C1300 465 1380 500 1440 490 L1440 900 L0 900 Z" fill="#0B2B56"/>
 <g>
 <rect x="90" y="501" width="54" height="44" fill="#051A3B"/><polygon points="86,501 117,473 148,501" fill="#DCE8FA"/><rect x="100" y="515" width="10" height="12" fill="#F8B323"/><rect x="124" y="515" width="10" height="12" fill="#F8B323"/>

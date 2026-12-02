@@ -1,4 +1,4 @@
-/* Door layout editor: drag (or arrow-key) the 24 doors over the scene.
+/* Scene and door editor: drag (or arrow-key) the 24 doors and the star over the scene.
  * Classic script (UMD-style). Positions are percentages of the 1440x900 picture. */
 (function () {
   'use strict';
@@ -31,9 +31,11 @@
       return b;
     }
 
-    function api(path, method, json) {
+    function api(path, method, json, form) {
       var req = { method: method || 'GET', credentials: 'same-origin' };
-      if (json !== undefined) {
+      if (form !== undefined) {
+        req.body = form;
+      } else if (json !== undefined) {
         req.headers = { 'Content-Type': 'application/json' };
         req.body = JSON.stringify(json);
       }
@@ -53,6 +55,8 @@
     var drag = null;
     var timers = {};    // n -> timer id for the keyboard debounce
     var stage, frame, tag, panelTitle, panelX, panelY, msg;
+    var scene = null;       // what the server last confirmed: { background, snow, santa, star }
+    var sceneEl, starEl, starTimer = null, starDrag = null, controls = {};
 
     function setMsg(text) { msg.textContent = text || ''; }
 
@@ -222,6 +226,228 @@
       updateSelection();
     }
 
+    // ---- the scene: background picture, switches, and the star ----
+    function placeStar() {
+      var st = scene.star;
+      starEl.style.display = st.show ? '' : 'none';
+      starEl.style.left = st.x + '%';
+      starEl.style.top = st.y + '%';
+      starEl.style.width = st.size + 'px';
+      starEl.style.height = st.size + 'px';
+      starEl.style.marginLeft = (-st.size / 2) + 'px';
+      starEl.style.marginTop = (-st.size / 2) + 'px';
+    }
+
+    function syncSceneControls() {
+      sceneEl.setAttribute('src', scene.background || '/scene.svg');
+      controls.snow.checked = scene.snow;
+      controls.santa.checked = scene.santa;
+      controls.star.checked = scene.star.show;
+      controls.size.value = String(scene.star.size);
+      controls.sizeValue.textContent = Math.round(scene.star.size) + ' px';
+      controls.size.disabled = !scene.star.show;
+      controls.reset.disabled = !scene.background;
+      placeStar();
+    }
+
+    // Saves part of the scene settings. On failure the screen goes back to what the server has.
+    function saveScene(patch, failText) {
+      setMsg('');
+      return api('/api/admin/scene', 'PUT', patch).then(function (res) {
+        if (!res.ok) throw new Error('scene ' + res.status);
+        return res.json();
+      }).then(function (next) {
+        if (dead) return;
+        scene = next;
+        syncSceneControls();
+      }).catch(function (e) {
+        if (e && e.unauthorized) return;
+        if (dead) return;
+        syncSceneControls();
+        setMsg(failText);
+      });
+    }
+
+    function uploadBackground(file) {
+      if (!file) return;
+      var form = new win.FormData();
+      form.append('file', file);
+      setMsg('Uploading…');
+      controls.upload.disabled = true;
+      api('/api/admin/scene/background', 'POST', undefined, form).then(function (res) {
+        if (!res.ok) {
+          return res.json().catch(function () { return {}; }).then(function (b) {
+            throw new Error((b && b.error) || 'Could not upload the picture.');
+          });
+        }
+        return res.json();
+      }).then(function (next) {
+        if (dead) return;
+        scene = next;
+        syncSceneControls();
+        setMsg('');
+      }).catch(function (e) {
+        if (e && e.unauthorized) return;
+        if (!dead) setMsg(e && e.message ? e.message : 'Could not upload the picture.');
+      }).then(function () {
+        if (dead) return;
+        controls.upload.disabled = false;
+        controls.file.value = '';
+      });
+    }
+
+    function resetBackground() {
+      if (!win.confirm('Go back to the built-in scene? The uploaded picture is deleted.')) return;
+      setMsg('');
+      api('/api/admin/scene/background', 'DELETE').then(function (res) {
+        if (!res.ok) throw new Error('reset ' + res.status);
+        return res.json();
+      }).then(function (next) {
+        if (dead) return;
+        scene = next;
+        syncSceneControls();
+      }).catch(function (e) {
+        if (e && e.unauthorized) return;
+        if (!dead) setMsg('Could not go back to the built-in scene.');
+      });
+    }
+
+    function showStarTag() {
+      tag.hidden = false;
+      tag.textContent = 'Star ' + scene.star.x + '%, ' + scene.star.y + '%';
+      tag.style.left = scene.star.x + '%';
+      tag.style.top = scene.star.y + '%';
+    }
+
+    function commitStar() {
+      var st = scene.star;
+      saveScene({ star: { x: st.x, y: st.y } }, 'Could not save the new position for the star. It was put back.');
+    }
+
+    function makeStar() {
+      var e = el('div', 'adl-star');
+      e.setAttribute('role', 'button');
+      e.tabIndex = 0;
+      e.setAttribute('aria-label', 'Star. Drag it, or use the arrow keys.');
+      var img = el('img', 'adl-star-img');
+      img.src = '/star.svg';
+      img.alt = '';
+      e.appendChild(img);
+
+      e.addEventListener('pointerdown', function (ev) {
+        if (ev.button) return;
+        ev.preventDefault();
+        select(null);
+        try { if (ev.pointerId !== undefined) e.setPointerCapture(ev.pointerId); } catch (x) { /* optional */ }
+        var rect = stage.getBoundingClientRect();
+        starDrag = { rect: rect, start: pointerPct(ev, rect), x0: scene.star.x, y0: scene.star.y };
+        e.classList.add('is-dragging');
+        showStarTag();
+      });
+      e.addEventListener('pointermove', function (ev) {
+        if (!starDrag) return;
+        var p = pointerPct(ev, starDrag.rect);
+        scene.star.x = norm(starDrag.x0 + p.x - starDrag.start.x);
+        scene.star.y = norm(starDrag.y0 + p.y - starDrag.start.y);
+        placeStar();
+        showStarTag();
+      });
+      function end(ev) {
+        if (!starDrag) return;
+        starDrag = null;
+        e.classList.remove('is-dragging');
+        try { if (ev.pointerId !== undefined) e.releasePointerCapture(ev.pointerId); } catch (x) { /* optional */ }
+        tag.hidden = true;
+        commitStar();
+      }
+      e.addEventListener('pointerup', end);
+      e.addEventListener('pointercancel', end);
+      e.addEventListener('keydown', function (ev) {
+        var dx = 0, dy = 0;
+        var step = ev.shiftKey ? 5 : 1;
+        if (ev.key === 'ArrowLeft') dx = -step;
+        else if (ev.key === 'ArrowRight') dx = step;
+        else if (ev.key === 'ArrowUp') dy = -step;
+        else if (ev.key === 'ArrowDown') dy = step;
+        else return;
+        ev.preventDefault();
+        scene.star.x = norm(scene.star.x + dx);
+        scene.star.y = norm(scene.star.y + dy);
+        placeStar();
+        showStarTag();
+      });
+      e.addEventListener('keyup', function (ev) {
+        if (ev.key.indexOf('Arrow') !== 0) return;
+        if (starTimer) win.clearTimeout(starTimer);
+        starTimer = win.setTimeout(function () { starTimer = null; tag.hidden = true; commitStar(); }, SAVE_DELAY_MS);
+      });
+      return e;
+    }
+
+    function buildSceneCard() {
+      var card = el('div', 'adl-card');
+      card.appendChild(el('span', 'adl-card-title', 'Scene'));
+
+      function toggle(label, onChange) {
+        var row = el('label', 'adl-check');
+        var box = el('input');
+        box.type = 'checkbox';
+        box.addEventListener('change', function () { onChange(box.checked); });
+        row.appendChild(box);
+        row.appendChild(el('span', null, label));
+        card.appendChild(row);
+        return box;
+      }
+      controls.snow = toggle('Snow falling', function (on) {
+        saveScene({ snow: on }, 'Could not change the snow.');
+      });
+      controls.santa = toggle('Santa flies by every hour', function (on) {
+        saveScene({ santa: on }, 'Could not change Santa.');
+      });
+      controls.star = toggle('Show the star', function (on) {
+        saveScene({ star: { show: on } }, 'Could not change the star.');
+      });
+
+      var sizeRow = el('div', 'adl-size');
+      var sizeLabel = el('label', 'adl-size-label', 'Star size');
+      controls.size = el('input');
+      controls.size.type = 'range';
+      controls.size.min = '40';
+      controls.size.max = '500';
+      controls.size.step = '10';
+      controls.size.id = 'adl-star-size';
+      sizeLabel.setAttribute('for', 'adl-star-size');
+      controls.sizeValue = el('span', 'adl-size-value', '');
+      // Live preview while dragging the slider; saved once it is let go.
+      controls.size.addEventListener('input', function () {
+        scene.star.size = Number(controls.size.value);
+        controls.sizeValue.textContent = Math.round(scene.star.size) + ' px';
+        placeStar();
+      });
+      controls.size.addEventListener('change', function () {
+        saveScene({ star: { size: Number(controls.size.value) } }, 'Could not change the star size.');
+      });
+      sizeRow.appendChild(sizeLabel);
+      sizeRow.appendChild(controls.size);
+      sizeRow.appendChild(controls.sizeValue);
+      card.appendChild(sizeRow);
+
+      controls.file = el('input');
+      controls.file.type = 'file';
+      controls.file.accept = 'image/jpeg,image/png,image/webp';
+      controls.file.hidden = true;
+      controls.file.addEventListener('change', function () {
+        uploadBackground(controls.file.files && controls.file.files[0]);
+      });
+      card.appendChild(controls.file);
+      controls.upload = button('Upload a background picture', function () { controls.file.click(); });
+      card.appendChild(controls.upload);
+      controls.reset = button('Use the built-in scene', resetBackground);
+      card.appendChild(controls.reset);
+      card.appendChild(el('p', 'adm-help', 'JPEG, PNG or WebP. The picture is cropped to the calendar\u2019s wide 16:10 shape, so keep the important parts away from the very top and bottom edges.'));
+      return card;
+    }
+
     function bulk(path, question, failText) {
       if (!win.confirm(question)) return;
       flush();
@@ -243,16 +469,18 @@
       var main = el('div', 'adl-main');
       stage = el('div', 'adl-stage');
       frame = el('div', 'adl-frame');
-      var scene = el('img', 'adl-scene');
-      scene.src = '/scene.svg';
-      scene.alt = '';
-      frame.appendChild(scene);
+      sceneEl = el('img', 'adl-scene');
+      sceneEl.src = '/scene.svg';
+      sceneEl.alt = '';
+      frame.appendChild(sceneEl);
+      starEl = makeStar();
+      frame.appendChild(starEl);
       tag = el('div', 'adl-tag');
       tag.hidden = true;
       frame.appendChild(tag);
       stage.appendChild(frame);
       main.appendChild(stage);
-      main.appendChild(el('p', 'adm-help', 'Drag a door to move it, or focus it and use the arrow keys (Shift moves 5%). Positions are saved as percentages of the picture, so they stay put at any window size.'));
+      main.appendChild(el('p', 'adm-help', 'Drag a door or the star to move it, or focus it and use the arrow keys (Shift moves 5%). Positions are saved as percentages of the picture, so they stay put at any window size.'));
       wrap.appendChild(main);
 
       var side = el('div', 'adl-side');
@@ -281,6 +509,7 @@
       msg.setAttribute('role', 'status');
       card.appendChild(msg);
       side.appendChild(card);
+      side.appendChild(buildSceneCard());
       wrap.appendChild(side);
       root.appendChild(wrap);
       fit();
@@ -292,18 +521,25 @@
         flush();
         dead = true;
         win.removeEventListener('resize', fit);
+        if (starTimer) { win.clearTimeout(starTimer); starTimer = null; }
         timers = {};
         root.textContent = '';
       },
     };
 
-    return api('/api/admin/doors').then(function (res) {
-      if (!res.ok) throw new Error('doors ' + res.status);
-      return res.json();
-    }).then(function (list) {
+    function getJson(path) {
+      return api(path).then(function (res) {
+        if (!res.ok) throw new Error(path + ' ' + res.status);
+        return res.json();
+      });
+    }
+
+    return Promise.all([getJson('/api/admin/doors'), getJson('/api/admin/scene')]).then(function (got) {
       if (dead) return;
+      scene = got[1];
       build();
-      draw(list);
+      syncSceneControls();
+      draw(got[0]);
     }).catch(function (e) {
       if (e && e.unauthorized) return;
       if (dead) return;

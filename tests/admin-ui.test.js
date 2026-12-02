@@ -28,6 +28,8 @@ function setup(o = {}) {
       2: { n: 2, title: 'Two', story: 'Story two', status: 'ready', photos: [] },
     },
     doors: o.doors || Array.from({ length: 24 }, (_, i) => ({ n: i + 1, x: 10 + (i % 6) * 15, y: 20 + Math.floor(i / 6) * 20 })),
+    scene: o.scene || { background: null, snow: true, santa: true, star: { show: true, x: 16.67, y: 11.11, size: 200 } },
+    sceneStatus: 200,
     putStatus: 200,
     uploadStatus: 201,
     uploadBody: [photo(99)],
@@ -70,6 +72,17 @@ function setup(o = {}) {
     if ((m = /^\/api\/admin\/photos\/(\d+)$/.exec(url)) && method === 'DELETE') return reply(204);
     if (url === '/api/admin/info') return state.info ? reply(200, state.info) : reply(404);
     if (url === '/api/admin/doors') return reply(200, state.doors);
+    if (url === '/api/admin/scene') {
+      if (method === 'GET') return reply(200, state.scene);
+      if (state.sceneStatus !== 200) return reply(state.sceneStatus, { error: 'nope' });
+      state.scene = { ...state.scene, ...(body.snow !== undefined ? { snow: body.snow } : {}), ...(body.santa !== undefined ? { santa: body.santa } : {}), star: { ...state.scene.star, ...(body.star || {}) } };
+      return reply(200, state.scene);
+    }
+    if (url === '/api/admin/scene/background') {
+      if (state.sceneStatus !== 200) return reply(state.sceneStatus, { error: 'Unsupported image type' });
+      state.scene = { ...state.scene, background: method === 'DELETE' ? null : '/scene/' + 'b'.repeat(32) + '.webp' };
+      return reply(method === 'DELETE' ? 200 : 201, state.scene);
+    }
     if ((m = /^\/api\/admin\/doors\/(\d+)$/.exec(url))) {
       const st = state.doorPutStatuses.length ? state.doorPutStatuses.shift() : state.doorPutStatus;
       const result = st !== 200 ? reply(st) : reply(200, { n: Number(m[1]), x: body.x, y: body.y });
@@ -166,7 +179,7 @@ test('shell: tabs, 24 days with status chips and photo counts, selected day high
   await t.mount();
   await flush();
   const tabs = [...t.root.querySelectorAll('[role="tab"]')];
-  assert.deepStrictEqual(tabs.map((x) => x.textContent), ['Days', 'Door layout']);
+  assert.deepStrictEqual(tabs.map((x) => x.textContent), ['Days', 'Scene and doors']);
   assert.strictEqual(tabs[0].getAttribute('aria-selected'), 'true');
   assert.strictEqual(tabs[1].getAttribute('aria-selected'), 'false');
   assert.strictEqual(t.root.querySelectorAll('[data-day]').length, 24);
@@ -570,7 +583,7 @@ test('layout: destroy removes the resize listener', async () => {
   assert.deepStrictEqual(removed, added);
 });
 
-test('Door layout tab mounts the layout editor and a layout 401 returns to login', async () => {
+test('Scene and doors tab mounts the layout editor and a layout 401 returns to login', async () => {
   const t = setup();
   t.window.AdventAdminLayout = { mountLayoutEditor };
   await t.mount();
@@ -813,4 +826,124 @@ test('the year fallback for Preview this day also uses the configured zone', asy
   t.state.info = { name: 'X', year: null, timezone: 'Asia/Tokyo' };
   freezeClock(t, '2026-12-31T20:00:00Z'); // 1 January 2027 in Tokyo
   assert.strictEqual(await previewDayDate(t, mounts, ''), '2027-12-02');
+});
+
+// ---------------------------------------------------------------- scene
+
+const sceneSetup = async (o) => { const t = setup(o); await t.mountLayout(); return t; };
+const star = (t) => t.root.querySelector('.adl-star');
+const checkbox = (t, label) => [...t.root.querySelectorAll('label.adl-check')].find((l) => l.textContent.includes(label)).querySelector('input');
+const scenePuts = (t) => t.puts().filter((c) => c.url === '/api/admin/scene');
+const BG = '/scene/' + 'b'.repeat(32) + '.webp';
+
+test('scene: the card shows the saved switches, star size and the background', async () => {
+  const t = await sceneSetup({ scene: { background: BG, snow: false, santa: true, star: { show: true, x: 50, y: 20, size: 300 } } });
+  assert.strictEqual(t.root.querySelector('img.adl-scene').getAttribute('src'), BG);
+  assert.strictEqual(checkbox(t, 'Snow').checked, false);
+  assert.strictEqual(checkbox(t, 'Santa').checked, true);
+  assert.strictEqual(checkbox(t, 'star').checked, true);
+  assert.strictEqual(t.root.querySelector('#adl-star-size').value, '300');
+  assert.strictEqual(star(t).style.left, '50%');
+  assert.strictEqual(star(t).style.width, '300px');
+  assert.strictEqual(star(t).style.marginLeft, '-150px');
+  assert.strictEqual(t.btn('Use the built-in scene').disabled, false);
+});
+
+test('scene: switches save at once; hiding the star hides it and greys out its size', async () => {
+  const t = await sceneSetup();
+  assert.strictEqual(t.btn('Use the built-in scene').disabled, true, 'nothing to reset yet');
+  checkbox(t, 'Snow').click();
+  await flush();
+  checkbox(t, 'Santa').click();
+  await flush();
+  checkbox(t, 'star').click();
+  await flush();
+  assert.deepStrictEqual(scenePuts(t).map((c) => c.body), [{ snow: false }, { santa: false }, { star: { show: false } }]);
+  assert.strictEqual(star(t).style.display, 'none');
+  assert.strictEqual(t.root.querySelector('#adl-star-size').disabled, true);
+});
+
+test('scene: dragging the star saves its new position as percentages', async () => {
+  const t = await sceneSetup();
+  const s = star(t); // at 16.67%, 11.11% = about (240, 100) in the 1440x900 frame
+  s.dispatchEvent(ptr(t, 'pointerdown', 240, 100));
+  s.dispatchEvent(ptr(t, 'pointermove', 720, 450));
+  assert.strictEqual(s.style.left, '50%');
+  assert.strictEqual(s.style.top, '50%');
+  s.dispatchEvent(ptr(t, 'pointerup', 720, 450));
+  await flush();
+  assert.deepStrictEqual(scenePuts(t).map((c) => c.body), [{ star: { x: 50, y: 50 } }]);
+});
+
+test('scene: arrow keys nudge the star and save after a pause', async () => {
+  const t = await sceneSetup();
+  const s = star(t);
+  s.dispatchEvent(new t.window.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }));
+  s.dispatchEvent(new t.window.KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
+  assert.strictEqual(scenePuts(t).length, 0, 'not yet, it waits for a pause');
+  await new Promise((r) => setTimeout(r, 600));
+  assert.deepStrictEqual(scenePuts(t).map((c) => c.body), [{ star: { x: 21.67, y: 11.11 } }]);
+});
+
+test('scene: the size slider previews live and saves when released', async () => {
+  const t = await sceneSetup();
+  const slider = t.root.querySelector('#adl-star-size');
+  slider.value = '350';
+  slider.dispatchEvent(new t.window.Event('input', { bubbles: true }));
+  assert.strictEqual(star(t).style.width, '350px');
+  assert.strictEqual(scenePuts(t).length, 0);
+  slider.dispatchEvent(new t.window.Event('change', { bubbles: true }));
+  await flush();
+  assert.deepStrictEqual(scenePuts(t).map((c) => c.body), [{ star: { size: 350 } }]);
+});
+
+test('scene: a failed save puts the screen back and says so', async () => {
+  const t = await sceneSetup();
+  t.state.sceneStatus = 500;
+  checkbox(t, 'Snow').click();
+  await flush();
+  assert.strictEqual(checkbox(t, 'Snow').checked, true);
+  assert.match(t.root.querySelector('.adm-error').textContent, /Could not change the snow/);
+});
+
+test('scene: uploading a picture sends it as a file and shows it as the background', async () => {
+  const t = await sceneSetup();
+  const input = t.root.querySelector('input[type=file]');
+  assert.strictEqual(input.accept, 'image/jpeg,image/png,image/webp');
+  const file = new t.window.File(['x'], 'night.png', { type: 'image/png' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new t.window.Event('change', { bubbles: true }));
+  await flush();
+  const post = t.state.calls.find((c) => c.method === 'POST' && c.url === '/api/admin/scene/background');
+  assert.ok(post, 'posted');
+  assert.ok(post.body instanceof t.window.FormData);
+  assert.strictEqual(post.body.get('file').name, 'night.png');
+  assert.strictEqual(t.root.querySelector('img.adl-scene').getAttribute('src'), BG);
+  assert.strictEqual(t.btn('Upload a background picture').disabled, false);
+});
+
+test('scene: a refused upload shows the server message and keeps the old picture', async () => {
+  const t = await sceneSetup();
+  t.state.sceneStatus = 400;
+  const input = t.root.querySelector('input[type=file]');
+  Object.defineProperty(input, 'files', { value: [new t.window.File(['x'], 'a.gif')], configurable: true });
+  input.dispatchEvent(new t.window.Event('change', { bubbles: true }));
+  await flush();
+  assert.match(t.root.querySelector('.adm-error').textContent, /Unsupported image type/);
+  assert.strictEqual(t.root.querySelector('img.adl-scene').getAttribute('src'), '/scene.svg');
+});
+
+test('scene: going back to the built-in scene asks first, then deletes the upload', async () => {
+  const t = await sceneSetup({ scene: { background: BG, snow: true, santa: true, star: { show: true, x: 10, y: 10, size: 200 } } });
+  t.confirms.length = 0;
+  t.setAnswer(false);
+  t.btn('Use the built-in scene').click();
+  await flush();
+  assert.strictEqual(t.confirms.length, 1);
+  assert.ok(!t.state.calls.some((c) => c.method === 'DELETE'));
+  t.setAnswer(true);
+  t.btn('Use the built-in scene').click();
+  await flush();
+  assert.ok(t.state.calls.some((c) => c.method === 'DELETE' && c.url === '/api/admin/scene/background'));
+  assert.strictEqual(t.root.querySelector('img.adl-scene').getAttribute('src'), '/scene.svg');
 });

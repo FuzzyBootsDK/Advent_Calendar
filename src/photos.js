@@ -67,6 +67,41 @@ async function processImage(buffer, dir) {
   return { file, thumb: thumbName };
 }
 
+// The scene background is cropped to the calendar's 16:10 shape. 2160x1350 is 1.5x the
+// 1440x900 frame, which keeps it sharp on high-density screens without a large download.
+const BACKGROUND_W = 2160;
+const BACKGROUND_H = 1350;
+
+async function processBackground(buffer, dir) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw new PhotoError('No image data');
+  let out;
+  try {
+    const meta = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+    if (!ALLOWED_FORMATS.has(meta.format)) throw new PhotoError('Unsupported image type');
+    if (!meta.width || !meta.height || meta.width * meta.height > MAX_INPUT_PIXELS) {
+      throw new PhotoError('Image dimensions too large');
+    }
+    out = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
+      .rotate()
+      .resize({ width: BACKGROUND_W, height: BACKGROUND_H, fit: 'cover', position: 'centre' })
+      .webp({ quality: 80 })
+      .toBuffer();
+  } catch (err) {
+    if (err instanceof PhotoError) throw err;
+    throw new PhotoError('Could not read image');
+  }
+  const file = `${crypto.randomBytes(16).toString('hex')}.webp`;
+  await fs.promises.writeFile(path.join(dir, file), out, { flag: 'wx' });
+  return file;
+}
+
+async function removeBackground(dir, file) {
+  if (typeof file !== 'string' || !NAME_RE.test(file) || file.endsWith('-t.webp')) {
+    throw new PhotoError('Invalid image name');
+  }
+  await fs.promises.rm(path.join(dir, file), { force: true });
+}
+
 async function removeImages(dir, { file, thumb } = {}) {
   for (const name of [file, thumb]) {
     if (typeof name !== 'string' || !NAME_RE.test(name)) {
@@ -78,4 +113,4 @@ async function removeImages(dir, { file, thumb } = {}) {
   }
 }
 
-module.exports = { processImage, removeImages, PhotoError };
+module.exports = { processImage, removeImages, processBackground, removeBackground, PhotoError, BACKGROUND_NAME_RE: /^[a-f0-9]{32}.webp$/ };

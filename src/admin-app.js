@@ -7,7 +7,8 @@ const multer = require('multer');
 const { createAuth } = require('./auth');
 const { dayState, parseDateParam, DEFAULT_TIME_ZONE } = require('./gating');
 const { DEFAULT_TITLE } = require('./config');
-const { processImage, removeImages, PhotoError } = require('./photos');
+const { processImage, removeImages, processBackground, removeBackground, PhotoError } = require('./photos');
+const { sceneView, backgroundHandler } = require('./scene');
 
 const DAY_RE = /^(?:[1-9]|1\d|2[0-4])$/;
 const ID_RE = /^[1-9]\d{0,9}$/;
@@ -248,6 +249,53 @@ function createAdminApp({ db, config, now = () => new Date(), photosDir, trustPr
     res.json(db.getDoors());
   });
 
+  // ---- scene: background picture, snow, Santa and the star ----
+  const uploadOne = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 0, parts: 1 },
+  }).single('file');
+
+  app.get('/scene/:file', backgroundHandler(db, photosDir));
+
+  app.get('/api/admin/scene', (req, res) => {
+    res.json(sceneView(db));
+  });
+
+  app.put('/api/admin/scene', json, (req, res) => {
+    const body = bodyObject(req);
+    if (!body) return badRequest(res, 'Send the settings as a JSON object');
+    try {
+      db.updateScene({ snow: body.snow, santa: body.santa, star: body.star });
+    } catch (err) {
+      return badRequest(res, err.message);
+    }
+    res.json(sceneView(db));
+  });
+
+  async function dropOldBackground(old) {
+    if (!old) return;
+    await removeBackground(photosDir, old).catch((err) => console.error('old background removal failed:', err && (err.code || err.message)));
+  }
+
+  app.post('/api/admin/scene/background', uploadOne, async (req, res) => {
+    if (!req.file) return badRequest(res, 'No file uploaded');
+    const file = await processBackground(req.file.buffer, photosDir);
+    let old;
+    try {
+      old = db.setBackground(file);
+    } catch (err) {
+      await removeBackground(photosDir, file).catch(() => {});
+      throw err;
+    }
+    await dropOldBackground(old);
+    res.status(201).json(sceneView(db));
+  });
+
+  app.delete('/api/admin/scene/background', async (req, res) => {
+    await dropOldBackground(db.setBackground(null));
+    res.json(sceneView(db));
+  });
+
   // ---- preview: public shapes, public gating, evaluated at ?date= ----
   app.use('/api/admin/preview', (req, res, next) => {
     const date = req.query.date;
@@ -280,6 +328,7 @@ function createAdminApp({ db, config, now = () => new Date(), photosDir, trustPr
       timezone: config.timezone || DEFAULT_TIME_ZONE,
       today,
       doors,
+      scene: sceneView(db),
     });
   });
 

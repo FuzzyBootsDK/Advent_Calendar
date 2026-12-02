@@ -66,6 +66,17 @@ directory: add e.g. `ADVENT_PUBLIC_BIND=127.0.0.1` there (or prefix the command)
 December 1-24 is fixed. The UI is English; to translate it or change the colours, edit
 `web/shared/calendar.css` and the strings in `web/shared/calendar.js` and `web/admin/admin.js`.
 
+## Look of the page
+
+In the admin panel, the **Scene and doors** tab controls the picture and the extras:
+
+- **Background:** upload a JPEG, PNG or WebP. It is cropped to the calendar's 16:10 shape and
+  resized, and the previous upload is deleted. "Use the built-in scene" goes back to the drawing.
+- **Snow, Santa and the star** each have an on/off switch. The star can be dragged anywhere and
+  resized (40-500 px), so it can sit in the right part of whatever picture you upload.
+- Open pages pick up a change within a few minutes, or on the next visit. Visitors can still add
+  `?snow=off` or `?santa=off` to the address to hide those two for themselves.
+
 ## Without Docker
 
 ```sh
