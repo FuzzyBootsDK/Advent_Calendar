@@ -56,7 +56,7 @@
     var timers = {};    // n -> timer id for the keyboard debounce
     var stage, frame, tag, panelTitle, panelX, panelY, msg;
     var scene = null;       // what the server last confirmed: { background, snow, santa, star }
-    var sceneEl, starEl, starTimer = null, starDrag = null, controls = {};
+    var sceneEl, starEl, pathEl, sleighEl, flightAnim = null, starTimer = null, starDrag = null, controls = {};
 
     function setMsg(text) { msg.textContent = text || ''; }
 
@@ -238,7 +238,46 @@
       starEl.style.marginTop = (-st.size / 2) + 'px';
     }
 
+    // Where Santa flies, drawn on the picture so it can be matched to the background. The numbers
+    // are the same as on the public page for a 1440 px wide window: the sleigh is 30% of the width
+    // at 100%, and flies santaY percent down the page. This preview only ever shows in the admin.
+    function placeSleigh() {
+      var width = Math.round(432 * scene.santaSize / 100);
+      var top = Math.round(900 * scene.santaY / 100);
+      var bob = 27;
+      sleighEl.style.width = width + 'px';
+      sleighEl.style.top = top + 'px';
+      sleighEl.style.left = Math.round(1440 * 0.35) + 'px';
+      sleighEl.style.transform = 'translateY(' + (-bob) + 'px)';
+      var yc = top + Math.round((sleighEl.offsetHeight || width * 0.4) * 0.6);
+      pathEl.setAttribute('points', [[0, yc], [504, yc - bob], [1008, yc + bob], [1440, yc]].map(function (p) { return p.join(','); }).join(' '));
+      var on = scene.santa;
+      pathEl.parentNode.style.display = on ? '' : 'none';
+      sleighEl.style.display = on ? '' : 'none';
+    }
+
+    function previewFlight() {
+      if (flightAnim || !sleighEl.animate) return;
+      var width = Math.round(432 * scene.santaSize / 100);
+      var bob = 27;
+      sleighEl.style.left = '0px';
+      flightAnim = sleighEl.animate([
+        { transform: 'translateX(' + (-width - 20) + 'px) translateY(0px)' },
+        { transform: 'translateX(504px) translateY(' + (-bob) + 'px)', offset: 0.35 },
+        { transform: 'translateX(1008px) translateY(' + bob + 'px)', offset: 0.7 },
+        { transform: 'translateX(1460px) translateY(0px)' },
+      ], { duration: 7000, easing: 'linear' });
+      var done = function () { flightAnim = null; if (!dead) placeSleigh(); };
+      flightAnim.onfinish = done;
+      flightAnim.oncancel = done;
+    }
+
     function syncSceneControls() {
+      controls.santaSize.value = String(scene.santaSize);
+      controls.santaSizeValue.textContent = Math.round(scene.santaSize) + '%';
+      controls.santaY.value = String(scene.santaY);
+      controls.santaYValue.textContent = Math.round(scene.santaY) + '%';
+      controls.santaSize.disabled = controls.santaY.disabled = controls.preview.disabled = !scene.santa;
       sceneEl.setAttribute('src', scene.background || '/scene.svg');
       controls.snow.checked = scene.snow;
       controls.santa.checked = scene.santa;
@@ -248,6 +287,7 @@
       controls.size.disabled = !scene.star.show;
       controls.reset.disabled = !scene.background;
       placeStar();
+      if (!flightAnim) placeSleigh();
     }
 
     // Saves part of the scene settings. On failure the screen goes back to what the server has.
@@ -404,6 +444,43 @@
       controls.santa = toggle('Santa flies by every hour', function (on) {
         saveScene({ santa: on }, 'Could not change Santa.');
       });
+      function slider(label, id, min, max, step, unit, key) {
+        var row = el('div', 'adl-size');
+        var lab = el('label', 'adl-size-label', label);
+        var input = el('input');
+        input.type = 'range';
+        input.min = String(min);
+        input.max = String(max);
+        input.step = String(step);
+        input.id = id;
+        lab.setAttribute('for', id);
+        var value = el('span', 'adl-size-value', '');
+        // Live preview while dragging; saved once it is let go.
+        input.addEventListener('input', function () {
+          scene[key] = Number(input.value);
+          value.textContent = Math.round(scene[key]) + unit;
+          if (!flightAnim) placeSleigh();
+        });
+        input.addEventListener('change', function () {
+          var patch = {};
+          patch[key] = Number(input.value);
+          saveScene(patch, 'Could not change Santa.');
+        });
+        row.appendChild(lab);
+        row.appendChild(input);
+        row.appendChild(value);
+        card.appendChild(row);
+        return { input: input, value: value };
+      }
+      var sz = slider('Santa size', 'adl-santa-size', 30, 250, 10, '%', 'santaSize');
+      controls.santaSize = sz.input;
+      controls.santaSizeValue = sz.value;
+      var hy = slider('Santa height', 'adl-santa-y', 0, 80, 1, '%', 'santaY');
+      controls.santaY = hy.input;
+      controls.santaYValue = hy.value;
+      controls.preview = button('Preview Santa’s flight', previewFlight);
+      card.appendChild(controls.preview);
+      card.appendChild(el('p', 'adm-help', 'The dotted line is Santa’s route and shows only here, never on the calendar. Size and height are saved as percentages, so they match the picture at any window size.'));
       controls.star = toggle('Show the star', function (on) {
         saveScene({ star: { show: on } }, 'Could not change the star.');
       });
@@ -473,6 +550,23 @@
       sceneEl.src = '/scene.svg';
       sceneEl.alt = '';
       frame.appendChild(sceneEl);
+      var pathSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      pathSvg.setAttribute('class', 'adl-path');
+      pathSvg.setAttribute('viewBox', '0 0 1440 900');
+      pathSvg.setAttribute('aria-hidden', 'true');
+      pathEl = doc.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      pathEl.setAttribute('fill', 'none');
+      pathEl.setAttribute('stroke', '#FFFFFF');
+      pathEl.setAttribute('stroke-width', '5');
+      pathEl.setAttribute('stroke-linecap', 'round');
+      pathEl.setAttribute('stroke-dasharray', '1 16');
+      pathSvg.appendChild(pathEl);
+      frame.appendChild(pathSvg);
+      sleighEl = el('img', 'adl-santa');
+      sleighEl.src = '/santa.webp';
+      sleighEl.alt = '';
+      sleighEl.addEventListener('load', function () { if (scene && !flightAnim) placeSleigh(); });
+      frame.appendChild(sleighEl);
       starEl = makeStar();
       frame.appendChild(starEl);
       tag = el('div', 'adl-tag');

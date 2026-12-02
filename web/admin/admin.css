@@ -117,3 +117,6 @@ html, body { margin: 0; height: auto; background: #FFFFFF; }
 .adl-size { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
 .adl-size input { width: 100%; }
 .adl-size-value { min-width: 48px; text-align: right; color: #41597B; }
+
+.adl-path { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; pointer-events: none; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.7)); }
+.adl-santa { position: absolute; display: block; height: auto; opacity: 0.8; pointer-events: none; user-select: none; }
